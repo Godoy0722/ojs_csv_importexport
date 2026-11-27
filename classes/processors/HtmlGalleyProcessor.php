@@ -27,22 +27,6 @@ use PKP\user\User;
 class HtmlGalleyProcessor
 {
     /**
-     * Sanitize an HTML file's content using PKP's HTMLPurifier configuration.
-     * The original document structure is preserved so HtmlArticleGalleyPlugin
-     * can resolve dependent file references at view time.
-     */
-    public static function sanitizeHtmlFile(string $filePath): string
-    {
-        $htmlContent = file_get_contents($filePath);
-
-        if ($htmlContent === false) {
-            throw new \Exception(__('plugins.importexport.csv.errorWhileSanitizingHtmlGalley', ['filename' => basename($filePath)]));
-        }
-
-        return PKPString::stripUnsafeHtml($htmlContent);
-    }
-
-    /**
      * Create dependent submission files linked to an HTML galley's primary submission file.
      *
      * Dependent files (CSS, images, JS, fonts, etc.) are stored with:

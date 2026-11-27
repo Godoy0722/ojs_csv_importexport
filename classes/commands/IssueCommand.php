@@ -490,59 +490,47 @@ class IssueCommand
 
                         $htmlFile = $htmlGalleyFiles[0];
                         $dependentFiles = array_slice($htmlGalleyFiles, 1);
-                        $htmlSourcePath = "{$this->sourceDir}/{$htmlFile}";
 
-                        $preparedHtml = HtmlGalleyProcessor::sanitizeHtmlFile($htmlSourcePath);
-                        $tempFile = tempnam(sys_get_temp_dir(), 'csv_html_galley_');
-                        file_put_contents($tempFile, $preparedHtml);
+                        $htmlFileId = $this->saveSubmissionFile(
+                            $htmlFile,
+                            $journal->getId(),
+                            $submission,
+                            'plugins.importexport.csv.errorWhileSavingHtmlGalley',
+                            ['filename' => $htmlFile]
+                        );
 
-                        try {
-                            $htmlFileId = $this->saveSubmissionFile(
-                                $htmlFile,
-                                $journal->getId(),
-                                $submission,
-                                'plugins.importexport.csv.errorWhileSavingHtmlGalley',
-                                ['filename' => $htmlFile],
-                                $tempFile
-                            );
+                        $htmlGalleyLocale = InvalidRowValidations::resolveHtmlGalleyLocale(
+                            $data->htmlGalleyLocale ?? null,
+                            $data->locale
+                        );
+                        $htmlGalleyMeta = $this->handleGalley(
+                            ['file' => $htmlFile, 'id' => $htmlFileId],
+                            $data,
+                            $submission->getId(),
+                            $genreId,
+                            'HTML',
+                            $publication->getId(),
+                            $fileUploadUser,
+                            null,
+                            $htmlGalleyLocale
+                        );
 
-                            $htmlGalleyLocale = InvalidRowValidations::resolveHtmlGalleyLocale(
-                                $data->htmlGalleyLocale ?? null,
-                                $data->locale
-                            );
-                            $htmlGalleyMeta = $this->handleGalley(
-                                ['file' => $htmlFile, 'id' => $htmlFileId],
+                        $galleyMetadata[] = $htmlGalleyMeta;
+
+                        $submissionDir = sprintf($this->format, $journal->getId(), $submission->getId());
+
+                        if (!empty($dependentFiles)) {
+                            HtmlGalleyProcessor::createDependentFiles(
+                                $dependentFiles,
+                                $htmlGalleyMeta['submissionFileId'],
+                                $this->sourceDir,
+                                $submissionDir,
                                 $data,
                                 $submission->getId(),
                                 $genreId,
-                                'HTML',
-                                $publication->getId(),
                                 $fileUploadUser,
-                                null,
-                                $htmlGalleyLocale
+                                $this->fileService
                             );
-
-                            $galleyMetadata[] = $htmlGalleyMeta;
-
-                            $submissionDir = sprintf($this->format, $journal->getId(), $submission->getId());
-
-                            if (!empty($dependentFiles)) {
-                                HtmlGalleyProcessor::createDependentFiles(
-                                    $dependentFiles,
-                                    $htmlGalleyMeta['submissionFileId'],
-                                    $this->sourceDir,
-                                    $submissionDir,
-                                    $data,
-                                    $submission->getId(),
-                                    $genreId,
-                                    $fileUploadUser,
-                                    $this->fileService
-                                );
-                            }
-                        } finally {
-                            if (file_exists($tempFile)) {
-                                unlink($tempFile);
-                            }
                         }
                     }
 
@@ -868,14 +856,13 @@ class IssueCommand
         int $journalId,
         Submission $submission,
         string $errorKey,
-        array $errorParams = [],
-        ?string $sourcePathOverride = null
+        array $errorParams = []
     ): ?int
     {
         try {
             $extension = $this->fileManager->parseFileExtension($filePath);
             $submissionDir = sprintf($this->format, $journalId, $submission->getId());
-            $completePath = $sourcePathOverride ?? "{$this->sourceDir}/{$filePath}";
+            $completePath = "{$this->sourceDir}/{$filePath}";
 
             return $this->fileService->add($completePath, $submissionDir . '/' . uniqid() . '.' . $extension);
         } catch (\Exception $e) {
