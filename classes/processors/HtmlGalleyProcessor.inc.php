@@ -24,43 +24,6 @@ use PKP\Plugins\ImportExport\CSV\Classes\CachedAttributes\CachedDaos;
 class HtmlGalleyProcessor
 {
     /**
-     * Prepare an HTML galley file for import: sanitize content and rebuild a
-     * complete HTML document so OJS detects text/html and the viewer plugin
-     * can render it.
-     *
-     * @param string $filePath
-     * @param array $dependentFiles
-     *
-     * @return string
-     */
-    public static function prepareHtmlGalleyFile($filePath, array $dependentFiles = [])
-    {
-        $htmlContent = file_get_contents($filePath);
-
-        if ($htmlContent === false) {
-            throw new \Exception(__('plugins.importexport.csv.errorWhileSanitizingHtmlGalley', ['filename' => basename($filePath)]));
-        }
-
-        $title = self::extractTitle($htmlContent, $filePath);
-        $bodyContent = self::extractBodyContent($htmlContent);
-        $purifiedBody = self::purifyHtmlGalleyContent($bodyContent);
-
-        return self::buildHtmlDocument($title, $purifiedBody, $dependentFiles);
-    }
-
-    /**
-     * @deprecated Use prepareHtmlGalleyFile()
-     *
-     * @param string $filePath
-     *
-     * @return string
-     */
-    public static function sanitizeHtmlFile($filePath)
-    {
-        return self::prepareHtmlGalleyFile($filePath);
-    }
-
-    /**
      * @param string $fileId
      * @param string $mimetype
      *
@@ -147,83 +110,6 @@ class HtmlGalleyProcessor
         }
 
         return $dependentFileIds;
-    }
-
-    /**
-     * @param string $htmlContent
-     * @param string $filePath
-     *
-     * @return string
-     */
-    protected static function extractTitle($htmlContent, $filePath)
-    {
-        if (preg_match('/<title[^>]*>(.*?)<\/title>/is', $htmlContent, $matches)) {
-            $title = trim(strip_tags($matches[1]));
-            if ($title !== '') {
-                return $title;
-            }
-        }
-
-        return pathinfo($filePath, PATHINFO_FILENAME);
-    }
-
-    /**
-     * @param string $htmlContent
-     *
-     * @return string
-     */
-    protected static function extractBodyContent($htmlContent)
-    {
-        if (preg_match('/<body[^>]*>(.*)<\/body>/is', $htmlContent, $matches)) {
-            return $matches[1];
-        }
-
-        return $htmlContent;
-    }
-
-    /**
-     * @param string $input
-     *
-     * @return string
-     */
-    protected static function purifyHtmlGalleyContent($input)
-    {
-        return \PKPString::stripUnsafeHtml($input);
-    }
-
-    /**
-     * @param string $title
-     * @param string $bodyContent
-     * @param array $dependentFiles
-     *
-     * @return string
-     */
-    protected static function buildHtmlDocument($title, $bodyContent, array $dependentFiles)
-    {
-        $headLinks = '';
-
-        foreach ($dependentFiles as $dependentFile) {
-            $basename = basename($dependentFile);
-            $extension = strtolower(pathinfo($basename, PATHINFO_EXTENSION));
-
-            if ($extension === 'css') {
-                $headLinks .= '<link rel="stylesheet" href="' . htmlspecialchars($basename, ENT_QUOTES, 'UTF-8') . '" type="text/css">' . "\n";
-            }
-        }
-
-        $escapedTitle = htmlspecialchars($title, ENT_QUOTES, 'UTF-8');
-
-        return "<!DOCTYPE html>\n"
-            . "<html lang=\"en\">\n"
-            . "<head>\n"
-            . "<meta charset=\"utf-8\">\n"
-            . "<title>{$escapedTitle}</title>\n"
-            . $headLinks
-            . "</head>\n"
-            . "<body>\n"
-            . trim($bodyContent) . "\n"
-            . "</body>\n"
-            . "</html>\n";
     }
 
     /**

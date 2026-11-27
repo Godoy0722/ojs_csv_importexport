@@ -391,9 +391,6 @@ msgstr "The first HTML galley file must have an .html or .htm extension: \"{$fil
 msgid "plugins.importexport.csv.invalidHtmlGalleyFile"
 msgstr "Invalid HTML galley file \"{$filename}\" for this submission."
 
-msgid "plugins.importexport.csv.errorWhileSanitizingHtmlGalley"
-msgstr "The HTML galley file \"{$filename}\" could not be read."
-
 msgid "plugins.importexport.csv.errorWhileSavingHtmlGalley"
 msgstr "An error occurred while saving the HTML galley file \"{$filename}\": {$message}."
 
