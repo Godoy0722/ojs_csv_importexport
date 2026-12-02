@@ -225,3 +225,12 @@ msgstr "You can upload a single users CSV, or a ZIP when you have more than one 
 
 msgid "plugins.importexport.csv.form.usersExamplesHelp"
 msgstr "<b>Need an example?</b> You can view and download ready-to-use sample user CSV files here: <a href=\"https://github.com/Godoy0722/ojs_csv_importexport/tree/stable-3_5_0/examples/users\" target=\"_blank\" rel=\"noopener noreferrer\">CSV examples for users</a>."
+
+msgid "plugins.importexport.csv.invalidNumberOfIssueGalleyLabels"
+msgstr "issueGalleyFilenames has {$fileCount} files, but issueGalleyLabels has {$labelCount} labels. Each issue galley needs a label."
+
+msgid "plugins.importexport.csv.invalidIssueGalleyFile"
+msgstr "Missing issue galley file \"{$filename}\"."
+
+msgid "plugins.importexport.csv.errorWhileSavingIssueGalley"
+msgstr "The issue galley \"{$filename}\" could not be saved."

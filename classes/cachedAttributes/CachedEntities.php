@@ -94,6 +94,26 @@ class CachedEntities extends SharedCachedEntities
         return self::$issues[$customIssueDescription];
     }
 
+    /**
+     * The issue with this id. An instance already cached for it is reused, so every row
+     * edits the same object and none of them saves an outdated copy.
+     */
+    static function getCachedIssueById(int $issueId, int $journalId): ?Issue
+    {
+        foreach (self::$issues as $issue) {
+            if ($issue && (int) $issue->getId() === $issueId) {
+                return $issue;
+            }
+        }
+
+        $issue = Repo::issue()->get($issueId, $journalId);
+        if ($issue) {
+            self::$issues["id:{$issueId}"] = $issue;
+        }
+
+        return $issue;
+    }
+
 	/** Retrieves a cached SubscriptionType by subscriptionType and journalId. Returns null if an error occurs. */
 	static function getCachedSubscriptionType(string $subscriptionType, int $journalId): ?SubscriptionType
     {
