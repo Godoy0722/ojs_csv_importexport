@@ -423,3 +423,12 @@ msgstr "Funder \"{$funderName}\" at position {$index} is missing a Crossref Fund
 
 msgid "plugins.importexport.csv.incompleteSectionFields"
 msgstr "At least one of sectionTitle or sectionAbbrev must be provided."
+
+msgid "plugins.importexport.csv.invalidNumberOfIssueGalleyLabels"
+msgstr "issueGalleyFilenames has {$fileCount} files, but issueGalleyLabels has {$labelCount} labels. Each issue galley needs a label."
+
+msgid "plugins.importexport.csv.invalidIssueGalleyFile"
+msgstr "Missing issue galley file \"{$filename}\"."
+
+msgid "plugins.importexport.csv.errorWhileSavingIssueGalley"
+msgstr "The issue galley \"{$filename}\" could not be saved."

@@ -18,6 +18,7 @@ namespace PKP\Plugins\ImportExport\CSV\Classes\Processors;
 
 use PKP\Plugins\ImportExport\CSV\Classes\CachedAttributes\CachedDaos;
 use PKP\Plugins\ImportExport\CSV\Classes\CachedAttributes\CachedEntities;
+use PKP\Plugins\ImportExport\CSV\Classes\Exceptions\RowValidationException;
 
 class IssueProcessor
 {
@@ -130,9 +131,118 @@ class IssueProcessor
             $issue->setDescription($sanitizedIssueDescription, $data->locale);
         }
 
+		// Keep the cached instance in sync, so later edits through it do not drop this locale.
 		CachedDaos::getIssueDao()->updateObject($issue);
-        return CachedDaos::getIssueDao()->getById($issue->getId());
+        return $issue;
     }
+
+	/**
+	 * Sets the issue cover image for the row locale, named as the issue form names it.
+	 * A cover the issue already has in that locale is kept.
+	 *
+	 * @param \Issue $issue
+	 * @param object $data
+	 * @param int $journalId
+	 * @param string $sourceDir
+	 *
+	 * @throws RowValidationException
+	 */
+	public static function processCoverImage($issue, $data, $journalId, $sourceDir)
+	{
+		if (empty($data->issueCoverImage) || $issue->getCoverImage($data->locale)) {
+			return;
+		}
+
+		$extension = mb_strtolower(pathinfo($data->issueCoverImage, PATHINFO_EXTENSION));
+		$coverImageName = 'cover_issue_' . $issue->getId() . '_' . $data->locale . '.' . $extension;
+
+		import('classes.file.PublicFileManager');
+		$publicFileManager = new \PublicFileManager();
+		if (!$publicFileManager->copyContextFile($journalId, "{$sourceDir}/{$data->issueCoverImage}", $coverImageName)) {
+			throw new RowValidationException(__('plugins.importexport.csv.erroWhileSavingBookCoverImage', [
+				'filename' => $data->issueCoverImage,
+			]));
+		}
+
+		$issue->setCoverImage($coverImageName, $data->locale);
+		CachedDaos::getIssueDao()->updateObject($issue);
+	}
+
+	/**
+	 * Adds the row's issue galleys in the row locale. A galley the issue already has
+	 * with the same label and locale is kept, so rows repeating the issue columns add it once.
+	 *
+	 * @param \Issue $issue
+	 * @param object $data
+	 * @param string $sourceDir
+	 *
+	 * @throws RowValidationException
+	 */
+	public static function processGalleys($issue, $data, $sourceDir)
+	{
+		if (empty($data->issueGalleyFilenames)) {
+			return;
+		}
+
+		import('classes.file.IssueFileManager');
+		$issueGalleyDao = \DAORegistry::getDAO('IssueGalleyDAO'); /** @var \IssueGalleyDAO $issueGalleyDao */
+		$issueFileDao = \DAORegistry::getDAO('IssueFileDAO'); /** @var \IssueFileDAO $issueFileDao */
+		$issueFileManager = new \IssueFileManager($issue->getId());
+		$publicFilesDir = $issueFileManager->getFilesDir() . $issueFileManager->contentTypeToPath(ISSUE_FILE_PUBLIC) . '/';
+
+		$existingGalleys = [];
+		foreach ($issueGalleyDao->getByIssueId($issue->getId()) as $galley) {
+			$existingGalleys[$galley->getLocale() . '|' . $galley->getLabel()] = true;
+		}
+
+		$filenames = array_map('trim', explode(';', $data->issueGalleyFilenames));
+		$labels = array_map('trim', explode(';', $data->issueGalleyLabels));
+
+		foreach ($filenames as $index => $filename) {
+			$label = $labels[$index];
+			$galleyKey = $data->locale . '|' . $label;
+			if (isset($existingGalleys[$galleyKey])) {
+				continue;
+			}
+
+			$sourcePath = "{$sourceDir}/{$filename}";
+			$originalFileName = basename($filename);
+
+			$issueFile = $issueFileDao->newDataObject();
+			$issueFile->setIssueId($issue->getId());
+			$issueFile->setDateUploaded(\Core::getCurrentDate());
+			$issueFile->setDateModified(\Core::getCurrentDate());
+			$issueFile->setServerFileName('');
+			$issueFile->setFileType(\PKPString::mime_content_type($sourcePath));
+			$issueFile->setFileSize(filesize($sourcePath));
+			$issueFile->setOriginalFileName($originalFileName);
+			$issueFile->setContentType(ISSUE_FILE_PUBLIC);
+			$issueFileDao->insertObject($issueFile);
+
+			$serverFileName = $issue->getId() . '-' . $issueFile->getId() . '-'
+				. $issueFileManager->contentTypeToAbbrev(ISSUE_FILE_PUBLIC) . '.'
+				. $issueFileManager->parseFileExtension($originalFileName);
+
+			if (!$issueFileManager->copyFile($sourcePath, $publicFilesDir . $serverFileName)) {
+				throw new RowValidationException(__('plugins.importexport.csv.errorWhileSavingIssueGalley', [
+					'filename' => $filename,
+				]));
+			}
+
+			$issueFile->setServerFileName($serverFileName);
+			$issueFileDao->updateObject($issueFile);
+
+			$galley = $issueGalleyDao->newDataObject();
+			$galley->setIssueId($issue->getId());
+			$galley->setLocale($data->locale);
+			$galley->setLabel($label);
+			$galley->setFileId($issueFile->getId());
+			$galley->setSequence($issueGalleyDao->getNextGalleySequence($issue->getId()));
+			$issueGalleyDao->insertObject($galley);
+
+			$existingGalleys[$galleyKey] = true;
+		}
+	}
 
 	/**
      * Defines the date published for every processed issue imported without the issuePublicationDate

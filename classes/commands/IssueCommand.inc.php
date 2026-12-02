@@ -383,6 +383,14 @@ class IssueCommand
                         );
                     }
 
+                    if ($data->issueGalleyFilenames) {
+                        InvalidRowValidations::validateIssueGalleys($data->issueGalleyFilenames, $data->issueGalleyLabels, $this->_sourceDir);
+                    }
+
+                    if ($data->issueCoverImage) {
+                        InvalidRowValidations::validateCoverImageIsValid($data->issueCoverImage, $this->_sourceDir);
+                    }
+
                     // we need a Genre for the files.  Assume a key of SUBMISSION as a default.
                     $genreName = 'SUBMISSION';
                     $genreId = CachedEntities::getCachedGenreId($genreName, $journal->getId());
@@ -714,12 +722,24 @@ class IssueCommand
                     PublicationProcessor::updateSectionId($publication, $section->getId());
 
                     import('plugins.importexport.csv.classes.processors.IssueProcessor');
-                    $existingIssue = CachedEntities::getCachedIssue($data, $journal->getId());
+                    // An extra locale stays in the issue of the article it translates,
+                    // even when its issue title is translated.
+                    $baseIssueId = $isMultiLocaleImport ? (int) $publication->getData('issueId') : 0;
+                    $existingIssue = $baseIssueId
+                        ? CachedEntities::getCachedIssueById($baseIssueId, $journal->getId())
+                        : CachedEntities::getCachedIssue($data, $journal->getId());
                     $createdByImport = $existingIssue === null;
                     $issueIsPublished = $rowIsPublished || ($existingIssue !== null && (bool) $existingIssue->getPublished());
-                    $issue = IssueProcessor::process($journal->getId(), $data, $basePublication, $issueIsPublished);
+                    $issue = $baseIssueId && $existingIssue
+                        ? $existingIssue
+                        : IssueProcessor::process($journal->getId(), $data, $basePublication, $issueIsPublished);
                     if ($isMultiLocaleImport) {
                         $issue = IssueProcessor::processMultiLocale($issue, $data);
+                    }
+
+                    if (!$this->_dryMode) {
+                        IssueProcessor::processGalleys($issue, $data, $this->_sourceDir);
+                        IssueProcessor::processCoverImage($issue, $data, $journal->getId(), $this->_sourceDir);
                     }
 
                     PublicationProcessor::updateIssueId($publication, $issue->getId());
@@ -752,6 +772,10 @@ class IssueCommand
                             'journalId' => $journal->getId(),
                             'data' => $data
                         ];
+                    } else {
+                        // Keep the latest instance: later edits through an older one would drop
+                        // settings added since, such as another locale's title or cover image.
+                        $this->_processedIssues[$issueKey]['issue'] = $issue;
                     }
 
                     if (!empty(trim($data->doi ?? ''))) {
