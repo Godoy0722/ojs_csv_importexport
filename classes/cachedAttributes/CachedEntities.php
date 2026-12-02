@@ -224,6 +224,26 @@ class CachedEntities
     }
 
     /**
+     * The issue with this id. An instance already cached for it is reused, so every row
+     * edits the same object and none of them saves an outdated copy.
+     */
+    static function getCachedIssueById(int $issueId, int $journalId): ?Issue
+    {
+        foreach (static::$issues as $issue) {
+            if ($issue && (int) $issue->getId() === $issueId) {
+                return $issue;
+            }
+        }
+
+        $issue = Repo::issue()->get($issueId, $journalId);
+        if ($issue) {
+            static::$issues["id:{$issueId}"] = $issue;
+        }
+
+        return $issue;
+    }
+
+    /**
      * Retrieves a Section of the journal matching the fields the CSV row provides.
      * A row may carry the title, the abbreviation or both; whichever it carries has to match.
      * When more than one section matches, the one with the lowest ID wins.

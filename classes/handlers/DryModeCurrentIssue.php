@@ -57,10 +57,12 @@ class DryModeCurrentIssue
         $issueDate = $this->issueField($issue->getDatePublished());
         $articleDate = null;
         if ($issueDate === '') {
-            $articleDate = DB::table('publications')
-                ->where('issue_id', $issue->getId())
-                ->where('status', Submission::STATUS_PUBLISHED)
-                ->max('date_published');
+            $articleDate = DB::table('publications as p')
+                ->join('publication_settings as ps', 'ps.publication_id', '=', 'p.publication_id')
+                ->where('ps.setting_name', 'issueId')
+                ->where('ps.setting_value', (string) $issue->getId())
+                ->where('p.status', Submission::STATUS_PUBLISHED)
+                ->max('p.date_published');
             $articleDate = $this->issueField($articleDate);
         }
 

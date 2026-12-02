@@ -422,3 +422,12 @@ msgstr "already in the journal"
 
 msgid "plugins.importexport.csv.dryModeCurrentIssueNone"
 msgstr "Current issue after import ({$journalPath}): no current issue would be set."
+
+msgid "plugins.importexport.csv.invalidNumberOfIssueGalleyLabels"
+msgstr "issueGalleyFilenames has {$fileCount} files, but issueGalleyLabels has {$labelCount} labels. Each issue galley needs a label."
+
+msgid "plugins.importexport.csv.invalidIssueGalleyFile"
+msgstr "Missing issue galley file \"{$filename}\"."
+
+msgid "plugins.importexport.csv.errorWhileSavingIssueGalley"
+msgstr "The issue galley \"{$filename}\" could not be saved."

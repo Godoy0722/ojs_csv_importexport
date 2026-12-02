@@ -429,6 +429,31 @@ class InvalidRowValidations
     }
 
     /**
+     * Issue galleys need one non-empty label per file, and every file must exist in the source directory.
+     *
+     * @throws RowValidationException
+     */
+    public static function validateIssueGalleys(string $issueGalleyFilenames, ?string $issueGalleyLabels, string $sourceDir): void
+    {
+        $filenames = array_map('trim', explode(';', $issueGalleyFilenames));
+        $labels = array_map('trim', explode(';', (string) $issueGalleyLabels));
+
+        if (count($filenames) !== count($labels) || in_array('', $labels, true)) {
+            throw new RowValidationException(__('plugins.importexport.csv.invalidNumberOfIssueGalleyLabels', [
+                'fileCount' => count($filenames),
+                'labelCount' => count(array_filter($labels, fn (string $label) => $label !== '')),
+            ]));
+        }
+
+        foreach ($filenames as $filename) {
+            self::validatePathWithinSourceDir($filename, $sourceDir);
+            if (!is_readable("{$sourceDir}/{$filename}")) {
+                throw new RowValidationException(__('plugins.importexport.csv.invalidIssueGalleyFile', ['filename' => $filename]));
+            }
+        }
+    }
+
+    /**
      * Validates that subscription fields are all provided when any one is present.
      *
      * @throws RowValidationException
