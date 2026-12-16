@@ -45,6 +45,14 @@ class SectionsProcessor extends SharedSectionsProcessor
 
         $section = CachedEntities::getCachedSection($data->sectionTitle, $data->sectionAbbrev, $data->locale, $journalId);
 
+        if (is_null($section)) {
+            $section = CachedEntities::getCachedSectionToTranslate($data->sectionAbbrev, $data->locale, $journalId);
+
+            if (!is_null($section)) {
+                static::addSectionLocale($section, $data);
+            }
+        }
+
 		if (!is_null($section)) {
             PublicationProcessor::updateSectionId($publication, $section->getId());
 			return;
