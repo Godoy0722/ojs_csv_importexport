@@ -28,6 +28,7 @@ class GalleyProcessor extends SharedGalleyProcessor
     /**
     * Copy galleys from base publication to new versioned publication
     * This replicates the behavior in OJS core's Repository::version() method
+    * A row that adds a locale to the base publication itself copies nothing, so its galleys are not duplicated.
     */
    public static function copyGalleysFromBasePublication(
         Publication $basePublication,
@@ -37,6 +38,10 @@ class GalleyProcessor extends SharedGalleyProcessor
         PKPFileService $fileService
     ): void
     {
+        if ($basePublication->getId() === $newPublication->getId()) {
+            return;
+        }
+
         $galleys = $basePublication->getData('galleys');
 
         if (!empty($galleys)) {
