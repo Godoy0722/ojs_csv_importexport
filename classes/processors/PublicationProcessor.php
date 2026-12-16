@@ -298,7 +298,7 @@ class PublicationProcessor
             static::storePublicationDoi($publication, $data->doi);
         }
 
-        return $publication;
+        return Repo::publication()->get($publication->getId()) ?? $publication;
     }
 
     /**
