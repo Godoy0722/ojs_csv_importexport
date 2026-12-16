@@ -269,6 +269,33 @@ class CachedEntities
         return null;
     }
 
+    /**
+     * Retrieves the section a row in another locale translates: one whose abbreviation, in any of its locales,
+     * is the row's and that has no title in the row's locale yet. The lowest ID wins.
+     */
+    static function getCachedSectionToTranslate(string $sectionAbbrev, string $locale, int $journalId): ?Section
+    {
+        $sectionAbbrev = static::normalizeSectionAbbrev($sectionAbbrev);
+
+        if ($sectionAbbrev === '') {
+            return null;
+        }
+
+        foreach (static::getSectionsForContext($journalId) as $section) {
+            if (static::normalizeSectionTitle($section->getTitle($locale)) !== '') {
+                continue;
+            }
+
+            foreach (array_keys((array) $section->getTitle(null)) as $sectionLocale) {
+                if (static::normalizeSectionAbbrev($section->getAbbrev($sectionLocale)) === $sectionAbbrev) {
+                    return $section;
+                }
+            }
+        }
+
+        return null;
+    }
+
     static function getCachedSectionById(int $baseSectionId, int $journalId, string $locale): ?Section
     {
         if (isset(static::$sections["sectionId_{$baseSectionId}"])) {

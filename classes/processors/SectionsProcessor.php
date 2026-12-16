@@ -100,8 +100,28 @@ class SectionsProcessor
 			return $section;
 		}
 
+        $section = CachedEntities::getCachedSectionToTranslate($data->sectionAbbrev, $data->locale, $journalId);
+
+        if (!is_null($section)) {
+            static::addSectionLocale($section, $data);
+            return $section;
+        }
+
         return static::createSection($data, $journalId);
 	}
+
+    /**
+     * Adds the row's locale to a section created by a row in another locale with the same sectionAbbrev.
+     */
+    public static function addSectionLocale(Section $section, object $data): void
+    {
+        $sectionAbbrev = mb_strtoupper(trim($data->sectionAbbrev ?? ''));
+
+        $section->setTitle(trim($data->sectionTitle ?? '') ?: $sectionAbbrev, $data->locale);
+        $section->setAbbrev($sectionAbbrev, $data->locale);
+
+        Repo::section()->edit($section, []);
+    }
 
     private static function createSection(object $data, int $journalId): Section
     {
