@@ -402,7 +402,7 @@ class PublicationProcessor
             self::storePublicationDoi($publication, $data->doi);
         }
 
-        return $publication;
+        return CachedDaos::getPublicationDao()->getById($publication->getId()) ?? $publication;
     }
 
     /**

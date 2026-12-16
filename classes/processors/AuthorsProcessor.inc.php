@@ -331,27 +331,24 @@ class AuthorsProcessor
         /** @var Author[] */
         $existingAuthors = $publication->getData('authors');
 
-        foreach ($authorsString as $index => $authorString) {
+        $parsedAuthors = [];
+        foreach ($authorsString as $authorString) {
             $authorParts = self::parseAuthorSubfields($authorString);
+            if (empty($authorParts['emailAddress'])) {
+                $authorParts['emailAddress'] = $contactEmail;
+            }
+            $parsedAuthors[] = $authorParts;
+        }
+        $matchedAuthors = self::matchExistingAuthors($parsedAuthors, $existingAuthors ?: []);
+
+        foreach ($parsedAuthors as $index => $authorParts) {
             $givenName = $authorParts['givenName'];
             $familyName = $authorParts['familyName'];
             $emailAddress = $authorParts['emailAddress'];
             $affiliation = $authorParts['affiliation'];
             $biography = $authorParts['biography'];
 
-            if (empty($emailAddress)) {
-                $emailAddress = $contactEmail;
-            }
-
-            $existingAuthor = null;
-            if (!empty($existingAuthors)) {
-                foreach ($existingAuthors as $author) {
-                    if ($author->getEmail() === $emailAddress) {
-                        $existingAuthor = $author;
-                        break;
-                    }
-                }
-            }
+            $existingAuthor = $matchedAuthors[$index] ?? null;
 
             if ($existingAuthor) {
                 $existingAuthor->setGivenName($givenName, $data->locale);
@@ -391,5 +388,63 @@ class AuthorsProcessor
 
 			$authorDao->insertObject($author);
         }
+    }
+
+    /**
+     * Pair each parsed CSV author with at most one existing author of the same email.
+     * Authors without an email share the contact email, so an author whose name already matches
+     * in any locale is claimed first, and the rest are paired in order.
+     *
+     * @return array existing author by CSV entry index; unmatched entries are left out
+     */
+    private static function matchExistingAuthors(array $parsedAuthors, iterable $existingAuthors): array
+    {
+        $unmatchedAuthors = is_array($existingAuthors) ? $existingAuthors : iterator_to_array($existingAuthors);
+        $matches = [];
+
+        foreach ([true, false] as $requireSameName) {
+            foreach ($parsedAuthors as $index => $authorParts) {
+                if (isset($matches[$index])) {
+                    continue;
+                }
+
+                foreach ($unmatchedAuthors as $key => $author) {
+                    if ($author->getEmail() !== $authorParts['emailAddress']) {
+                        continue;
+                    }
+                    if ($requireSameName && !self::authorHasName($author, $authorParts['givenName'], $authorParts['familyName'])) {
+                        continue;
+                    }
+
+                    $matches[$index] = $author;
+                    unset($unmatchedAuthors[$key]);
+                    break;
+                }
+            }
+        }
+
+        return $matches;
+    }
+
+    /**
+     * Whether the author has this given and family name together in some locale, ignoring case.
+     */
+    private static function authorHasName($author, string $givenName, string $familyName): bool
+    {
+        if ($givenName === '' && $familyName === '') {
+            return false;
+        }
+
+        $givenNames = $author->getGivenName(null) ?: [];
+        $familyNames = $author->getFamilyName(null) ?: [];
+
+        foreach (array_keys($givenNames + $familyNames) as $locale) {
+            if (mb_strtolower($givenNames[$locale] ?? '') === mb_strtolower($givenName)
+                && mb_strtolower($familyNames[$locale] ?? '') === mb_strtolower($familyName)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
