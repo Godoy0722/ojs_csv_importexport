@@ -96,6 +96,13 @@ class SectionsProcessor
 			return $section;
 		}
 
+        $section = CachedEntities::getCachedSectionToTranslate((string) $data->sectionAbbrev, $data->locale, $journalId);
+
+        if (!is_null($section)) {
+            self::addSectionLocale($section, $data);
+            return $section;
+        }
+
         $sectionTitle = trim($data->sectionTitle ?? '') ?: trim($data->sectionAbbrev ?? '');
         $sectionAbbrev = self::resolveSectionAbbrev(
             $sectionTitle,
@@ -127,4 +134,20 @@ class SectionsProcessor
 
         return $section;
 	}
+
+    /**
+     * Adds the row's locale to a section created by a row in another locale with the same sectionAbbrev.
+     *
+     * @param \Section $section
+     * @param object $data
+     */
+    public static function addSectionLocale($section, $data)
+    {
+        $sectionAbbrev = mb_strtoupper(trim($data->sectionAbbrev ?? ''));
+
+        $section->setTitle(trim($data->sectionTitle ?? '') ?: $sectionAbbrev, $data->locale);
+        $section->setAbbrev($sectionAbbrev, $data->locale);
+
+        CachedDaos::getSectionDao()->updateObject($section);
+    }
 }

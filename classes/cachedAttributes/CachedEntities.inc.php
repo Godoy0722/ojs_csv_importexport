@@ -257,6 +257,40 @@ class CachedEntities
         return null;
     }
 
+    /**
+     * Retrieves the section a row in another locale translates: one whose abbreviation, in any of its locales,
+     * is the row's and that has no title in the row's locale yet. The lowest ID wins.
+     *
+     * @return \Section|null
+     */
+    static function getCachedSectionToTranslate(string $sectionAbbrev, string $locale, int $journalId)
+    {
+        $sectionAbbrev = mb_strtoupper(trim($sectionAbbrev));
+
+        if ($sectionAbbrev === '') {
+            return null;
+        }
+
+        $sections = CachedDaos::getSectionDao()->getByContextId($journalId)->toArray();
+        usort($sections, function ($a, $b) {
+            return $a->getId() <=> $b->getId();
+        });
+
+        foreach ($sections as $section) {
+            if (trim((string) $section->getTitle($locale)) !== '') {
+                continue;
+            }
+
+            foreach (array_keys((array) $section->getTitle(null)) as $sectionLocale) {
+                if (mb_strtoupper(trim((string) $section->getAbbrev($sectionLocale))) === $sectionAbbrev) {
+                    return $section;
+                }
+            }
+        }
+
+        return null;
+    }
+
 	/**
      * Retrieves a cached Section by journalId and sectionId, sectionAbbrev, and journalId. Returns null if an error occurs.
 	 *
