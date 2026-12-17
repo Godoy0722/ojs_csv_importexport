@@ -23,6 +23,7 @@ use APP\plugins\importexport\csv\classes\cachedAttributes\CachedDaos;
 use APP\plugins\importexport\csv\classes\handlers\DryModeCurrentIssue;
 use APP\plugins\importexport\csv\classes\cachedAttributes\CachedEntities;
 use APP\plugins\importexport\csv\shared\processors\CurrentPublicationSelector;
+use APP\plugins\importexport\csv\classes\processors\ArticleSequenceProcessor;
 use APP\plugins\importexport\csv\classes\processors\GalleyProcessor;
 use APP\plugins\importexport\csv\classes\processors\IssueProcessor;
 use APP\plugins\importexport\csv\classes\processors\PublicationProcessor;
@@ -80,6 +81,9 @@ class IssueCommand
 
     private array $processedIssues;
 
+    /** @var array<int, array<int, true>> issueId => [publicationId => true], in CSV row order */
+    private array $importedPublicationIds;
+
     /**
      * Array to track processed articles by identifier, version, and locale
      * Structure: [
@@ -131,6 +135,7 @@ class IssueCommand
         $this->dryMode = $dryMode;
         $this->currentJournalPath = $currentJournalPath;
         $this->processedIssues = [];
+        $this->importedPublicationIds = [];
         $this->processedArticles = [];
         $this->failedIdentifiers = [];
         $this->importedDois = [];
@@ -764,6 +769,8 @@ class IssueCommand
 
                     DB::commit();
 
+                    $this->importedPublicationIds[$issue->getId()][$publication->getId()] = true;
+
                     if ($this->dryMode) {
                         $this->dryModeCurrentIssue->remember($issue, (int) $journal->getId(), $createdByImport);
                     }
@@ -892,6 +899,7 @@ class IssueCommand
 
         PublicationProcessor::syncCoverImagesForProcessedArticles($this->processedArticles);
         $this->setCurrentVersionsForProcessedArticles();
+        ArticleSequenceProcessor::apply($this->importedPublicationIds);
 
         IssueProcessor::fillMissingIssueDates($this->processedIssues);
         IssueProcessor::reorderImportedIssues($this->processedIssues);
