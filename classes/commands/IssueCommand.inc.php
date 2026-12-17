@@ -28,6 +28,7 @@ use PKP\Plugins\ImportExport\CSV\Classes\Handlers\CSVFileHandler;
 use PKP\Plugins\ImportExport\CSV\Classes\Handlers\DryModeCurrentIssue;
 use PKP\Plugins\ImportExport\CSV\Classes\Handlers\DryModeFileTracker;
 use PKP\Plugins\ImportExport\CSV\Classes\Handlers\DryModeReporter;
+use PKP\Plugins\ImportExport\CSV\Classes\Processors\ArticleSequenceProcessor;
 use PKP\Plugins\ImportExport\CSV\Classes\Processors\AuthorsProcessor;
 use PKP\Plugins\ImportExport\CSV\Classes\Processors\CategoriesProcessor;
 use PKP\Plugins\ImportExport\CSV\Classes\Processors\CurrentPublicationSelector;
@@ -100,6 +101,9 @@ class IssueCommand
     /** @var array */
     private $_processedIssues;
 
+    /** @var array issueId => [publicationId => true], in CSV row order */
+    private $_importedPublicationIds;
+
     /**
      * Array to track processed preprints by identifier, version, and locale
      * Structure: [
@@ -162,6 +166,7 @@ class IssueCommand
         import('plugins.importexport.csv.classes.handlers.DryModeCurrentIssue');
         $this->_dryModeCurrentIssue = new DryModeCurrentIssue();
         $this->_processedIssues = [];
+        $this->_importedPublicationIds = [];
         $this->_processedPublications = [];
     }
 
@@ -789,6 +794,7 @@ class IssueCommand
                         $this->_dryModeCurrentIssue->remember($issue, (int) $journal->getId(), $createdByImport);
                     }
                     Capsule::connection()->commit();
+                    $this->_importedPublicationIds[$issue->getId()][$publication->getId()] = true;
                 } catch (RowValidationException $e) {
                     Capsule::connection()->rollBack();
                     $this->_recordFailedRow($invalidCsvFile, $fields, $e->getMessage(), $fileFailedRows);
@@ -880,6 +886,9 @@ class IssueCommand
 
         PublicationProcessor::syncCoverImagesForProcessedArticles($this->_processedPublications);
         $this->_setCurrentVersionsForProcessedArticles();
+
+        import('plugins.importexport.csv.classes.processors.ArticleSequenceProcessor');
+        ArticleSequenceProcessor::apply($this->_importedPublicationIds);
 
         import('plugins.importexport.csv.classes.processors.IssueProcessor');
         IssueProcessor::reorderImportedIssues($this->_processedIssues);
