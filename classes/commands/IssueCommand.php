@@ -856,6 +856,8 @@ class IssueCommand
         IssueProcessor::fillMissingIssueDates($this->processedIssues);
         IssueProcessor::reorderImportedIssues($this->processedIssues);
 
+        $this->rebuildSearchIndexForImportedJournals();
+
         $results['exitCode'] = $results['failedRows'] > 0 ? 1 : 0;
         return $results;
     }
@@ -956,6 +958,19 @@ class IssueCommand
             'submission' => $submission,
             'publication' => $publication
         ];
+    }
+
+    /**
+     * Imported articles are never published through Repo::publication()->publish(), so OJS does not
+     * index them. Do what tools/rebuildSearchIndex.php does, once for each journal that received rows.
+     */
+    private function rebuildSearchIndexForImportedJournals(): void
+    {
+        $journalIds = array_unique(array_column($this->processedIssues, 'journalId'));
+        $searchIndex = Application::getSubmissionSearchIndex();
+        foreach ($journalIds as $journalId) {
+            $searchIndex->rebuildIndex(true, Application::getContextDAO()->getById($journalId));
+        }
     }
 
     /**
