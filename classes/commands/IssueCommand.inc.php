@@ -884,6 +884,8 @@ class IssueCommand
         import('plugins.importexport.csv.classes.processors.IssueProcessor');
         IssueProcessor::reorderImportedIssues($this->_processedIssues);
 
+        $this->_rebuildSearchIndex();
+
         $results['exitCode'] = $results['failedRows'] > 0 ? 1 : 0;
         return $results;
     }
@@ -1034,6 +1036,22 @@ class IssueCommand
             'submission' => $submission,
             'publication' => $publication
         ];
+    }
+
+    /**
+     * Imported articles are never published through the publication service, so OJS does not
+     * index them. Do what tools/rebuildSearchIndex.php does. OJS 3.3 cannot rebuild a single
+     * journal, so the whole site is re-indexed.
+     *
+     * @return void
+     */
+    private function _rebuildSearchIndex()
+    {
+        if (empty($this->_processedIssues)) {
+            return;
+        }
+
+        \Application::getSubmissionSearchIndex()->rebuildIndex(true);
     }
 
     /**
