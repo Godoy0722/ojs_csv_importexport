@@ -27,6 +27,7 @@ use APP\plugins\importexport\csv\classes\exceptions\RowValidationException;
 use APP\plugins\importexport\csv\classes\handlers\CSVFileHandler;
 use APP\plugins\importexport\csv\classes\handlers\DryModeCurrentIssue;
 use APP\plugins\importexport\csv\classes\handlers\DryModeReporter;
+use APP\plugins\importexport\csv\classes\processors\ArticleSequenceProcessor;
 use APP\plugins\importexport\csv\classes\processors\AuthorsProcessor;
 use APP\plugins\importexport\csv\classes\processors\CategoriesProcessor;
 use APP\plugins\importexport\csv\classes\processors\CurrentPublicationSelector;
@@ -82,6 +83,9 @@ class IssueCommand
 
     private array $processedIssues;
 
+    /** @var array<int, array<int, true>> issueId => [publicationId => true], in CSV row order */
+    private array $importedPublicationIds;
+
     /**
      * Array to track processed articles by identifier, version, and locale
      * Structure: [
@@ -134,6 +138,7 @@ class IssueCommand
         $this->currentJournalPath = $currentJournalPath;
         $this->dryModeCurrentIssue = new DryModeCurrentIssue();
         $this->processedIssues = [];
+        $this->importedPublicationIds = [];
         $this->processedArticles = [];
         $this->failedIdentifiers = [];
         $this->importedDois = [];
@@ -733,6 +738,8 @@ class IssueCommand
                     }
 
                     DB::commit();
+                    $this->importedPublicationIds[$issue->getId()][$publication->getId()] = true;
+
                     if ($this->dryMode) {
                         $this->dryModeCurrentIssue->remember($issue, (int) $journal->getId(), $createdByImport);
                     }
@@ -852,6 +859,7 @@ class IssueCommand
 
         PublicationProcessor::syncCoverImagesForProcessedArticles($this->processedArticles);
         $this->setCurrentVersionsForProcessedArticles();
+        ArticleSequenceProcessor::apply($this->importedPublicationIds);
 
         IssueProcessor::fillMissingIssueDates($this->processedIssues);
         IssueProcessor::reorderImportedIssues($this->processedIssues);
