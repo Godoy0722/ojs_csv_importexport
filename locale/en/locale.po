@@ -549,3 +549,24 @@ msgstr "Writing {$file} failed."
 
 msgid "plugins.importexport.csv.standardize.error.notWritable.hint"
 msgstr "Check that the folder is writable, then try again."
+
+msgid "plugins.importexport.csv.doiUrlFile.created"
+msgstr "DOI URL file created: {$filePath}. It lists {$count} DOI(s), each with the URL of the article it belongs to."
+
+msgid "plugins.importexport.csv.doiUrlFile.downloaded"
+msgstr "The DOI URL file {$fileName} was downloaded. It lists {$count} DOI(s), each with the URL of the article it belongs to."
+
+msgid "plugins.importexport.csv.doiUrlFile.none"
+msgstr "No DOI URL file was created, because none of the imported articles has a DOI."
+
+msgid "plugins.importexport.csv.doiUrlFile.notWritable"
+msgstr "The DOI URL file could not be created, because the directory {$directory} is not writable."
+
+msgid "plugins.importexport.csv.doiUrlFile.dryMode"
+msgstr "A real import will create a DOI URL file in {$directory}. It will list {$count} DOI(s), each with the URL of the article it belongs to."
+
+msgid "plugins.importexport.csv.doiUrlFile.dryModeDownload"
+msgstr "A real import will also download a DOI URL file. It will list {$count} DOI(s), each with the URL of the article it belongs to."
+
+msgid "plugins.importexport.csv.doiUrlFile.dryModeNone"
+msgstr "A real import will not create a DOI URL file, because none of the articles that would be imported has a DOI."
