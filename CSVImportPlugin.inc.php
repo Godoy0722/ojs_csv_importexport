@@ -484,6 +484,11 @@ class CSVImportPlugin extends \ImportExportPlugin
                 'resultInvalidFiles' => $invalidFiles,
                 'resultPerFile' => $result['perFile'],
                 'resultCurrentIssues' => $dryMode ? (isset($result['currentIssues']) ? $result['currentIssues'] : []) : [],
+                'resultDoiUrlMessage' => $importType === 'issues' ? $this->_doiUrlFileMessage($result, $dryMode) : null,
+                'resultDoiUrlFile' => empty($result['doiUrlFile']) ? null : [
+                    'name' => $result['doiUrlFile'],
+                    'content' => file_get_contents($sourceDir . '/' . $result['doiUrlFile']),
+                ],
                 'resultWarning' => (int) $result['filesProcessed'] === 0
                     ? __('plugins.importexport.csv.results.noCsvFilesFound')
                     : null,
@@ -544,6 +549,27 @@ class CSVImportPlugin extends \ImportExportPlugin
         }
 
         $this->_sendJsonResponse($response);
+    }
+
+    /**
+     * @param array $result IssueCommand::run() summary
+     * @param bool $dryMode
+     *
+     * @return string
+     */
+    private function _doiUrlFileMessage($result, $dryMode)
+    {
+        $count = $result['doiUrlCount'];
+        if ($dryMode) {
+            return $count > 0
+                ? __('plugins.importexport.csv.doiUrlFile.dryModeDownload', ['count' => $count])
+                : __('plugins.importexport.csv.doiUrlFile.dryModeNone');
+        }
+        if (!empty($result['doiUrlFile'])) {
+            return __('plugins.importexport.csv.doiUrlFile.downloaded', ['fileName' => $result['doiUrlFile'], 'count' => $count]);
+        }
+
+        return __('plugins.importexport.csv.doiUrlFile.none');
     }
 
     /**

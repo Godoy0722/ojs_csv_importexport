@@ -76,6 +76,9 @@ class IssueCommand
     /** @var array<string, bool> DOIs already accepted in this run, keyed by normalized DOI */
     private $_importedDois = [];
 
+    /** @var array<string, array> Where each imported DOI belongs (journalPath, submissionId, publicationId), keyed by DOI */
+    private $_doiPublications = [];
+
     /** @var \PublicFileManager */
     private $_publicFileManager;
 
@@ -790,6 +793,8 @@ class IssueCommand
                         }
                     }
 
+                    $this->_trackDoiPublication($data, $journal->getPath(), $submission, $publication);
+
                     if ($this->_dryMode) {
                         $this->_dryModeCurrentIssue->remember($issue, (int) $journal->getId(), $createdByImport);
                     }
@@ -879,6 +884,10 @@ class IssueCommand
             DryModeReporter::printGrandTotal($totalFiles, $totalPassed, $totalFailed);
             $results['currentIssues'] = $this->_dryModeCurrentIssue->reports($this->_currentJournalPath);
             DryModeReporter::printCurrentIssues(array_column($results['currentIssues'], 'message'));
+            $results['doiUrlCount'] = count($this->_doiPublications);
+            echo ($this->_doiPublications
+                ? __('plugins.importexport.csv.doiUrlFile.dryMode', ['directory' => $this->_sourceDir, 'count' => $results['doiUrlCount']])
+                : __('plugins.importexport.csv.doiUrlFile.dryModeNone')) . "\n";
             $results['exitCode'] = $totalFailed > 0 ? 1 : 0;
 
             return $results;
@@ -894,6 +903,16 @@ class IssueCommand
         IssueProcessor::reorderImportedIssues($this->_processedIssues);
 
         $this->_rebuildSearchIndex();
+
+        $results['doiUrlCount'] = count($this->_doiPublications);
+        $results['doiUrlFile'] = $this->_doiPublications ? $this->_writeDoiUrlFile() : null;
+        if (!$this->_doiPublications) {
+            echo __('plugins.importexport.csv.doiUrlFile.none') . "\n";
+        } elseif (!$results['doiUrlFile']) {
+            echo __('plugins.importexport.csv.doiUrlFile.notWritable', ['directory' => $this->_sourceDir]) . "\n";
+        } else {
+            echo __('plugins.importexport.csv.doiUrlFile.created', ['filePath' => $this->_sourceDir . '/' . $results['doiUrlFile'], 'count' => $results['doiUrlCount']]) . "\n";
+        }
 
         $results['exitCode'] = $results['failedRows'] > 0 ? 1 : 0;
         return $results;
@@ -1045,6 +1064,77 @@ class IssueCommand
             'submission' => $submission,
             'publication' => $publication
         ];
+    }
+
+    /**
+     * Remembers the article version an imported DOI belongs to, for the DOI URL file.
+     * The import stores the CSV value in publication_settings, so that is the DOI to list.
+     *
+     * @param object $data
+     * @param string $journalPath
+     * @param \Submission $submission
+     * @param \Publication $publication
+     *
+     * @return void
+     */
+    private function _trackDoiPublication($data, $journalPath, $submission, $publication)
+    {
+        $doi = trim($data->doi ?? '');
+        if ($doi === '') {
+            return;
+        }
+
+        $this->_doiPublications[$doi] = [
+            'journalPath' => $journalPath,
+            'submissionId' => $submission->getId(),
+            'publicationId' => $publication->getId(),
+        ];
+    }
+
+    /**
+     * Points a DOI at the page of the version it belongs to, so older versions get their own
+     * version page. The host comes from the web request, or from base_url in config.inc.php
+     * on the command line.
+     *
+     * @param string $journalPath
+     * @param \Submission $submission
+     * @param int $publicationId
+     *
+     * @return string
+     */
+    private function _articleUrl($journalPath, $submission, $publicationId)
+    {
+        $path = [$submission->getBestId()];
+        if ($publicationId !== (int) $submission->getData('currentPublicationId')) {
+            array_push($path, 'version', $publicationId);
+        }
+
+        $request = \Application::get()->getRequest();
+        $dispatcher = $request->getDispatcher() ?? \Application::get()->getDispatcher();
+        return $dispatcher->url($request, ROUTE_PAGE, $journalPath, 'article', 'view', $path);
+    }
+
+    /**
+     * Writes one "DOI,URL" line per DOI next to the imported CSV files. The .txt extension
+     * keeps the next import from reading it as an issues CSV.
+     *
+     * @return string|null The file name, or null when the directory is not writable
+     */
+    private function _writeDoiUrlFile()
+    {
+        if (!is_writable($this->_sourceDir)) {
+            return null;
+        }
+
+        $fileName = 'doi_urls_' . date('Y-m-d_His') . '.txt';
+        $file = fopen($this->_sourceDir . '/' . $fileName, 'w');
+        foreach ($this->_doiPublications as $doi => $doiPublication) {
+            $submission = \Services::get('submission')->get($doiPublication['submissionId']);
+            $url = $this->_articleUrl($doiPublication['journalPath'], $submission, (int) $doiPublication['publicationId']);
+            fputcsv($file, [$doi, $url], ',', '"', '');
+        }
+        fclose($file);
+        return $fileName;
     }
 
     /**
