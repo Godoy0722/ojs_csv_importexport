@@ -431,3 +431,121 @@ msgstr "Missing issue galley file \"{$filename}\"."
 
 msgid "plugins.importexport.csv.errorWhileSavingIssueGalley"
 msgstr "The issue galley \"{$filename}\" could not be saved."
+
+msgid "plugins.importexport.csv.tabs.standardize"
+msgstr "Standardize CSV"
+
+msgid "plugins.importexport.csv.standardize.help.title"
+msgstr "Standardize a CSV before importing it"
+
+msgid "plugins.importexport.csv.standardize.help"
+msgstr "The import reads each column by its position, so a CSV with extra, missing or reordered columns puts values into the wrong fields. Upload a single issues or users CSV here and choose its import type. Its columns are put in the order the import expects, missing columns are added empty and unknown columns are removed. The values in each row are not changed."
+
+msgid "plugins.importexport.csv.standardize.help.result"
+msgstr "When you click Standardize CSV, a standardized copy of your file downloads right away, and a table here shows which columns were added and removed. Your original file is not changed, so the values of any removed column are still there."
+
+msgid "plugins.importexport.csv.standardize.form.csvFile"
+msgstr "CSV File"
+
+msgid "plugins.importexport.csv.standardize.form.csvFile.description"
+msgstr "Upload a single CSV file. ZIP files are not accepted here."
+
+msgid "plugins.importexport.csv.standardize.form.submitButton"
+msgstr "Standardize CSV"
+
+msgid "plugins.importexport.csv.standardize.form.notCsv"
+msgstr "Upload a single CSV file. \"{$fileName}\" is not a CSV."
+
+msgid "plugins.importexport.csv.standardize.downloaded"
+msgstr "A standardized copy was downloaded as <b>{$fileName}</b>. Your original file was not changed."
+
+msgid "plugins.importexport.csv.standardize.alreadyMatchCopy"
+msgstr "The columns already matched, so the copy has the same columns as your file."
+
+
+msgid "plugins.importexport.csv.standardize.alreadyMatch"
+msgstr "Columns already match. Nothing to change."
+
+msgid "plugins.importexport.csv.standardize.reordered"
+msgstr "The columns were reordered to match the order in which the import reads them."
+
+msgid "plugins.importexport.csv.standardize.removed"
+msgstr "Removed ({$count})"
+
+msgid "plugins.importexport.csv.standardize.added"
+msgstr "Added ({$count})"
+
+msgid "plugins.importexport.csv.standardize.removedWithData"
+msgstr "Had values. They are kept only in your original file."
+
+msgid "plugins.importexport.csv.standardize.cli.removedWithData"
+msgstr "Had values. They are kept only in the backup."
+
+msgid "plugins.importexport.csv.standardize.cli.updated"
+msgstr "CSV updated."
+
+msgid "plugins.importexport.csv.standardize.cli.backupSavedAs"
+msgstr "Original saved as"
+
+msgid "plugins.importexport.csv.standardize.cli.nothingChanged"
+msgstr "Nothing was changed."
+
+msgid "plugins.importexport.csv.standardize.cli.usage"
+msgstr "Standardize CSV columns for the OJS CSV Import plugin\n"
+"\n"
+"  Usage:\n"
+"    php {$scriptName} <issues|users> <csvFile>\n"
+"\n"
+"    issues|users  Which import the CSV is for.\n"
+"    csvFile       The CSV to standardize. The original is backed up first."
+
+msgid "plugins.importexport.csv.standardize.error.unreadable.title"
+msgstr "Couldn't open the CSV"
+
+msgid "plugins.importexport.csv.standardize.error.unreadable"
+msgstr "{$file} doesn't exist or can't be read."
+
+msgid "plugins.importexport.csv.standardize.error.empty.title"
+msgstr "The CSV is empty"
+
+msgid "plugins.importexport.csv.standardize.error.empty"
+msgstr "The CSV has no header row, so there is nothing to standardize."
+
+msgid "plugins.importexport.csv.standardize.error.duplicateColumns.title"
+msgstr "The CSV has duplicate columns"
+
+msgid "plugins.importexport.csv.standardize.error.duplicateColumns"
+msgstr "These column names appear more than once in the header row: {$columns}. There is no way to tell which copy to keep."
+
+msgid "plugins.importexport.csv.standardize.error.duplicateColumns.hint"
+msgstr "Rename or remove the extra copies, then try again."
+
+msgid "plugins.importexport.csv.standardize.missingRequired.title"
+msgstr "Required columns were missing"
+
+msgid "plugins.importexport.csv.standardize.missingRequired"
+msgstr "The import needs these columns, and your file didn't have them, so they were added empty: {$columns}."
+
+msgid "plugins.importexport.csv.standardize.missingRequired.hint"
+msgstr "Fill them in on each row of the standardized copy before importing it. If your file has them, check that the right import type was selected."
+
+msgid "plugins.importexport.csv.standardize.error.misalignedRows.title"
+msgstr "Some rows don't line up with the header"
+
+msgid "plugins.importexport.csv.standardize.error.misalignedRows"
+msgstr "The header has {$columnCount} columns, but these lines have a different number of values: {$lines}."
+
+msgid "plugins.importexport.csv.standardize.error.misalignedRows.more"
+msgstr "{$lines} and {$count} more"
+
+msgid "plugins.importexport.csv.standardize.error.misalignedRows.hint"
+msgstr "This usually means a value containing a comma or a line break isn't wrapped in double quotes. Fix those lines, then try again."
+
+msgid "plugins.importexport.csv.standardize.error.notWritable.title"
+msgstr "Couldn't write the file"
+
+msgid "plugins.importexport.csv.standardize.error.notWritable"
+msgstr "Writing {$file} failed."
+
+msgid "plugins.importexport.csv.standardize.error.notWritable.hint"
+msgstr "Check that the folder is writable, then try again."
