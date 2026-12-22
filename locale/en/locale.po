@@ -234,3 +234,6 @@ msgstr "Missing issue galley file \"{$filename}\"."
 
 msgid "plugins.importexport.csv.errorWhileSavingIssueGalley"
 msgstr "The issue galley \"{$filename}\" could not be saved."
+
+msgid "plugins.importexport.csv.standardize.help"
+msgstr "The import reads each column by its position, so a CSV with extra, missing or reordered columns puts values into the wrong fields. Upload a single issues or users CSV here and choose its import type. Its columns are put in the order the import expects, missing columns are added empty and unknown columns are removed. The values in each row are not changed."

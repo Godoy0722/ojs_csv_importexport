@@ -20,6 +20,9 @@ use APP\facades\Repo;
 use APP\plugins\importexport\csv\classes\commands\IssueCommand;
 use APP\plugins\importexport\csv\classes\commands\UserCommand;
 use APP\plugins\importexport\csv\classes\forms\CsvImportForm;
+use APP\plugins\importexport\csv\classes\forms\CsvStandardizeForm;
+use APP\plugins\importexport\csv\classes\handlers\CsvColumnStandardizer;
+use APP\plugins\importexport\csv\shared\exceptions\CsvColumnsException;
 use APP\plugins\importexport\csv\shared\exceptions\ImportLockException;
 use APP\plugins\importexport\csv\shared\exceptions\ZipExtractionException;
 use APP\plugins\importexport\csv\shared\handlers\ZipExtractor;
@@ -136,6 +139,9 @@ class CSVImportPlugin extends ImportExportPlugin
             case 'import':
                 $this->handleImport($request);
                 break;
+            case 'standardize':
+                $this->handleStandardize($request);
+                break;
             case 'downloadInvalidCsv':
                 $this->handleDownloadInvalidCsv($request);
                 break;
@@ -161,12 +167,20 @@ class CSVImportPlugin extends ImportExportPlugin
         $templateMgr = \APP\template\TemplateManager::getManager($request);
 
         $context = $request->getContext();
+        $uploadUrl = $request->getBaseUrl() . '/index.php/' . $context->getPath() . '/api/v1/temporaryFiles';
         $form = new CsvImportForm(
             $request->getDispatcher()->url($request, PKPApplication::ROUTE_PAGE, null, 'management', 'importexport', ['plugin', $this->getName(), 'import']),
-            $request->getBaseUrl() . '/index.php/' . $context->getPath() . '/api/v1/temporaryFiles'
+            $uploadUrl
+        );
+        $standardizeForm = new CsvStandardizeForm(
+            $request->getDispatcher()->url($request, PKPApplication::ROUTE_PAGE, null, 'management', 'importexport', ['plugin', $this->getName(), 'standardize']),
+            $uploadUrl
         );
 
-        $templateMgr->setState(['components' => [FORM_CSV_IMPORT => $form->getConfig()]]);
+        $templateMgr->setState(['components' => [
+            FORM_CSV_IMPORT => $form->getConfig(),
+            FORM_CSV_STANDARDIZE => $standardizeForm->getConfig(),
+        ]]);
 
         $downloadBaseUrl = $request->getDispatcher()->url(
             $request,
@@ -185,8 +199,12 @@ class CSVImportPlugin extends ImportExportPlugin
             ['plugin', $this->getName(), 'cleanup']
         );
 
-        $scriptUrl = $request->getBaseUrl() . '/' . $this->getPluginPath() . '/shared/scripts/csvImportResults.js';
-        $templateMgr->addJavaScript('csvImportResults', $scriptUrl, [
+        $pluginUrl = $request->getBaseUrl() . '/' . $this->getPluginPath();
+        $templateMgr->addJavaScript('csvImportResults', $pluginUrl . '/shared/scripts/csvImportResults.js', [
+            'contexts' => ['backend'],
+            'priority' => $templateMgr::STYLE_SEQUENCE_LAST,
+        ]);
+        $templateMgr->addJavaScript('csvStandardizeResults', $pluginUrl . '/shared/scripts/csvStandardizeResults.js', [
             'contexts' => ['backend'],
             'priority' => $templateMgr::STYLE_SEQUENCE_LAST,
         ]);
@@ -219,12 +237,29 @@ class CSVImportPlugin extends ImportExportPlugin
             ],
         ]));
 
+        $templateMgr->assign('csvStandardizeConfig', json_encode([
+            'formId' => FORM_CSV_STANDARDIZE,
+            'labels' => [
+                'downloaded' => __('plugins.importexport.csv.standardize.downloaded'),
+                'alreadyMatch' => __('plugins.importexport.csv.standardize.alreadyMatchCopy'),
+                'importType' => __('plugins.importexport.csv.results.importType'),
+                'reordered' => __('plugins.importexport.csv.standardize.reordered'),
+                'removed' => __('plugins.importexport.csv.standardize.removed'),
+                'added' => __('plugins.importexport.csv.standardize.added'),
+                'none' => __('common.none'),
+                'removedWithData' => __('plugins.importexport.csv.standardize.removedWithData'),
+                'missingRequiredTitle' => __('plugins.importexport.csv.standardize.missingRequired.title'),
+                'missingRequired' => __('plugins.importexport.csv.standardize.missingRequired'),
+                'missingRequiredHint' => __('plugins.importexport.csv.standardize.missingRequired.hint'),
+            ],
+        ]));
+
         $templateMgr->display($this->getTemplateResource('settingsForm.tpl'));
     }
 
-    private function resolveTemporaryFileId(PKPRequest $request): ?int
+    private function resolveTemporaryFileId(PKPRequest $request, string $fieldName = 'importFile'): ?int
     {
-        $importFile = $request->getUserVar('importFile');
+        $importFile = $request->getUserVar($fieldName);
 
         if (is_array($importFile) && !empty($importFile['temporaryFileId'])) {
             return (int) $importFile['temporaryFileId'];
@@ -371,6 +406,52 @@ class CSVImportPlugin extends ImportExportPlugin
         } catch (ZipExtractionException $e) {
             $this->sendJsonResponse(['errorMessage' => __('plugins.importexport.csv.zipExtractionFailed', ['reason' => $e->getMessage()])], 400);
         }
+    }
+
+    /**
+     * Sends the standardized CSV base64-encoded, so a file in any encoding reaches the browser byte for byte.
+     */
+    private function handleStandardize(PKPRequest $request): void
+    {
+        $userId = $request->getUser()->getId();
+        $importType = $request->getUserVar('importType');
+
+        $standardizer = CsvColumnStandardizer::byImportType()[$importType] ?? null;
+        if (!$standardizer) {
+            $this->sendJsonResponse(['errorMessage' => __('plugins.importexport.csv.invalidImportType', ['importType' => $importType])], 400);
+            return;
+        }
+        $temporaryFileId = $this->resolveTemporaryFileId($request, 'csvFile');
+        $temporaryFileManager = new TemporaryFileManager();
+        $temporaryFile = $temporaryFileId ? $temporaryFileManager->getFile($temporaryFileId, $userId) : null;
+
+        if (!$temporaryFile) {
+            $this->sendJsonResponse(['errorMessage' => __('plugins.importexport.csv.uploadFailed')], 400);
+            return;
+        }
+
+        $fileName = $temporaryFile->getOriginalFileName();
+        if (strtolower(pathinfo($fileName, PATHINFO_EXTENSION)) !== 'csv') {
+            $temporaryFileManager->deleteById($temporaryFileId, $userId);
+            $this->sendJsonResponse(['errorMessage' => __('plugins.importexport.csv.standardize.form.notCsv', ['fileName' => $fileName])], 400);
+            return;
+        }
+
+        $outputPath = tempnam(sys_get_temp_dir(), 'csv_standardize_');
+        try {
+            $standardization = $standardizer->standardize($temporaryFile->getFilePath(), $outputPath);
+            $response = $standardization + [
+                'importTypeLabel' => __('plugins.importexport.csv.form.importType.' . $importType),
+                'fileName' => pathinfo($fileName, PATHINFO_FILENAME) . '_standardized.csv',
+                'csv' => base64_encode(file_get_contents($outputPath)),
+            ];
+        } catch (CsvColumnsException $e) {
+            $response = ['error' => ['title' => $e->title, 'message' => $e->getMessage(), 'hint' => $e->hint]];
+        } finally {
+            unlink($outputPath);
+        }
+
+        $this->sendJsonResponse($response);
     }
 
     private function handleDownloadInvalidCsv(PKPRequest $request): void
