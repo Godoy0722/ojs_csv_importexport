@@ -433,7 +433,8 @@ class IssueCommand
                         $lastVersion = end($versions);
                         $lastVersionData = reset($lastVersion);
                         $existingSubmission = $lastVersionData['submission'];
-                        $basePublication = $lastVersionData['publication'];
+                        // Reload it: the tracked object lacks its vocabularies and the texts of the locales added after it.
+                        $basePublication = Repo::publication()->get($lastVersionData['publication']->getId());
                     }
 
                     if ($isMultiLocaleImport) {
