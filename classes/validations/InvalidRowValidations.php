@@ -80,6 +80,45 @@ class InvalidRowValidations
     }
 
     /**
+     * A published row keeps a valid publication date. A queued or scheduled row
+     * stores no publication date. A filled cell on those rows is kept separately
+     * as the submission date.
+     *
+     * @throws RowValidationException
+     */
+    public static function normalizePublicationDate(int $status, ?string $date): ?string
+    {
+        if ($status !== Submission::STATUS_PUBLISHED) {
+            return null;
+        }
+
+        return static::validateDateFormat($date ?? '', 'datePublished', true);
+    }
+
+    /**
+     * Validates the publication date and the view counts, which only a published row stores.
+     * On a queued or scheduled row, the date becomes the submission date and the view counts are ignored.
+     *
+     * @throws RowValidationException
+     */
+    public static function validateDateAndViews(object $data): void
+    {
+        $status = (int) $data->resolvedStatus;
+        $csvDate = $data->datePublished ?? null;
+        $data->datePublished = static::normalizePublicationDate($status, $csvDate);
+
+        if ($status !== Submission::STATUS_PUBLISHED) {
+            $data->dateSubmitted = static::submissionDateFromPublicationCell($csvDate);
+            $data->articleViews = null;
+            $data->galleyViews = null;
+            return;
+        }
+
+        static::validateGalleyViews($data->galleyViews ?? null, $data->galleyLabels ?? null);
+        static::validatePublicationViews($data->articleViews ?? null, 'articleViews');
+    }
+
+    /**
      * The datePublished cell of a queued or scheduled row, used only as dateSubmitted.
      *
      * @throws RowValidationException
@@ -422,7 +461,7 @@ class InvalidRowValidations
      */
     public static function validateEmail(string $email): void
     {
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        if (!(new ValidatorEmail())->isValid($email)) {
             throw new RowValidationException(__('plugins.importexport.csv.invalidEmail', ['email' => $email]));
         }
     }

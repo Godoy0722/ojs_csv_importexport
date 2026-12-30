@@ -260,16 +260,7 @@ class IssueCommand
                         }
                     }
 
-                    if ($rowIsPublished) {
-                        $data->datePublished = InvalidRowValidations::validateDateFormat($data->datePublished ?? '', 'datePublished', true);
-                        InvalidRowValidations::validateGalleyViews($data->galleyViews ?? null, $data->galleyLabels ?? null);
-                        InvalidRowValidations::validatePublicationViews($data->articleViews ?? null, 'articleViews');
-                    } else {
-                        $data->dateSubmitted = InvalidRowValidations::submissionDateFromPublicationCell($data->datePublished ?? null);
-                        $data->datePublished = null;
-                        $data->articleViews = null;
-                        $data->galleyViews = null;
-                    }
+                    InvalidRowValidations::validateDateAndViews($data);
                     $data->issuePublicationDate = InvalidRowValidations::validateDateFormat($data->issuePublicationDate ?? null, 'issuePublicationDate', false);
 
                     if ($data->funders) {
