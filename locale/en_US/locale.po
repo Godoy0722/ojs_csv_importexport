@@ -157,6 +157,9 @@ msgstr "Abstract is required for this section but not provided."
 msgid "plugins.importexport.csv.atLeastOneIssueFieldRequired"
 msgstr "At least one issue field (issueTitle, issueVolume, issueNumber, or issueYear) must be provided."
 
+msgid "plugins.importexport.csv.invalidEmail"
+msgstr "Invalid email \"{$email}\"."
+
 msgid "plugins.importexport.csv.userAlreadyExistsWithEmail"
 msgstr "User already exists with email \"{$email}\"."
 
