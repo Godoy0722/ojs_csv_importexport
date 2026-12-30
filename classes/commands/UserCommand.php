@@ -142,6 +142,7 @@ class UserCommand
                     $data = (object) array_combine(RequiredUserHeaders::$userHeaders, $fieldsList);
 
                     InvalidRowValidations::validateRowHasAllRequiredFieldsCommons($data, [RequiredUserHeaders::class, 'missingRequiredFields']);
+                    InvalidRowValidations::validateEmail($data->email);
 
                     $journal = CachedEntities::getCachedJournal($data->journalPath);
                     $contextName = __('context.context');
