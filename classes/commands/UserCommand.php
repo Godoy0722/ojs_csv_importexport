@@ -191,7 +191,7 @@ class UserCommand
                         OrcidHandler::validate($data->orcid);
                     }
 
-                    if ($isNewUser && is_null($data->tempPassword)) {
+                    if ($isNewUser && empty($data->tempPassword)) {
                         $data->tempPassword = Validation::generatePassword();
                     }
 
