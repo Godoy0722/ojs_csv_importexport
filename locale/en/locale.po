@@ -309,6 +309,9 @@ msgstr "At least one issue field (issueTitle, issueVolume, issueNumber, or issue
 msgid "plugins.importexport.csv.invalidAuthorEmail"
 msgstr "Invalid email \"{$email}\" for author {$authorIndex} (\"{$authorName}\") in the authors column. The third value of each author must be a valid email, or empty to use the journal contact email."
 
+msgid "plugins.importexport.csv.invalidEmail"
+msgstr "Invalid email \"{$email}\"."
+
 msgid "plugins.importexport.csv.userAlreadyExistsWithEmail"
 msgstr "User already exists with email \"{$email}\"."
 

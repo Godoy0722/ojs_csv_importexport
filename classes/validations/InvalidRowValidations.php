@@ -416,6 +416,18 @@ class InvalidRowValidations
     }
 
     /**
+     * Validates the email of a user row.
+     *
+     * @throws RowValidationException
+     */
+    public static function validateEmail(string $email): void
+    {
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new RowValidationException(__('plugins.importexport.csv.invalidEmail', ['email' => $email]));
+        }
+    }
+
+    /**
      * Validates whether a user already exists with the given username.
      *
      * @throws RowValidationException
