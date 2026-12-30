@@ -431,7 +431,8 @@ class IssueCommand
                         $lastVersion = end($versions);
                         $lastVersionData = reset($lastVersion);
                         $existingSubmission = $lastVersionData['submission'];
-                        $basePublication = $lastVersionData['publication'];
+                        // Reload it: saving the tracked object removed its vocabularies.
+                        $basePublication = Repo::publication()->get($lastVersionData['publication']->getId());
                     }
 
                     if ($isMultiLocaleImport) {
@@ -653,6 +654,8 @@ class IssueCommand
                         AuthorsProcessor::processMultiLocale($data, $journal->getContactEmail(), $submission->getId(), $publication, $userGroupId);
                         KeywordsProcessor::processMultiLocale($data, $publication->getId());
                         SubjectsProcessor::processMultiLocale($data, $publication->getId());
+                        // Saving a publication rewrites the vocabularies it holds, so take the ones just saved.
+                        $publication = Repo::publication()->get($publication->getId());
                         FundersProcessor::processMultiLocale($data, $submission, $journal->getId());
                         PublicationProcessor::processSupportingAgenciesMultiLocale($data, $publication);
                     } else {

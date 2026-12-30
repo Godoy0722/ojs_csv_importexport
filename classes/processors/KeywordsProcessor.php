@@ -24,29 +24,13 @@ class KeywordsProcessor
 {
     public static function process(object $data, int $publicationId, ?Publication $basePublication = null)
     {
-        $submissionKeywordDao = CachedDaos::getSubmissionKeywordDao();
-
-        if (empty($data->keywords) && !is_null($basePublication)) {
-            $baseKeywords = $submissionKeywordDao->getKeywords($basePublication->getId());
-            if (empty($baseKeywords)) {
-                return;
-            }
-
-            $publication = Repo::publication()->get($publicationId);
-            if ($publication) {
-                $submissionKeywordDao->insertKeywords($baseKeywords, $publicationId);
-            }
-
+        $keywords = PublicationProcessor::mergeVocabulary('keywords', $data, $basePublication);
+        if (!$keywords) {
             return;
         }
 
-		$keywordsList = [$data->locale => array_map('trim', explode(';', $data->keywords))];
-        if (empty($keywordsList[$data->locale])) {
-            return;
-        }
-
-        $submissionKeywordDao->insertKeywords($keywordsList, $publicationId);
-	}
+        CachedDaos::getSubmissionKeywordDao()->insertKeywords($keywords, $publicationId);
+    }
 
     /**
      * Process keywords for multi-locale import (adds keywords in new locale)

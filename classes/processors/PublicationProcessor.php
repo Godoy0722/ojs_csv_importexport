@@ -221,6 +221,7 @@ class PublicationProcessor
             : null;
         static::updatePublicationAttribute($publication, 'datePublished', $datePublished);
 
+        // An empty field keeps what the new version inherited, and is never filled with the text of another locale.
         $localizedFields = [
             'title' => 'articleTitle',
             'subtitle' => 'articleSubtitle',
@@ -232,8 +233,6 @@ class PublicationProcessor
         foreach ($localizedFields as $field => $csvField) {
             if (!empty($data->{$csvField})) {
                 static::updatePublicationAttribute($publication, $field, $data->{$csvField}, $data->locale);
-            } elseif ($basePublication->getLocalizedData($field, $data->locale)) {
-                static::updatePublicationAttribute($publication, $field, $basePublication->getLocalizedData($field, $data->locale), $data->locale);
             }
         }
 
@@ -312,26 +311,35 @@ class PublicationProcessor
 
     public static function processSupportingAgencies(object $data, Publication $publication, ?Publication $basePublication = null): void
     {
-        if (empty($data->supportingAgencies) && !is_null($basePublication)) {
-            $baseSupportingAgencies = $basePublication->getData('supportingAgencies');
-            if (empty($baseSupportingAgencies)) {
-                return;
-            }
-
-            static::updatePublicationAttribute($publication, 'supportingAgencies', $baseSupportingAgencies);
+        $supportingAgencies = static::mergeVocabulary('supportingAgencies', $data, $basePublication);
+        if (!$supportingAgencies) {
             return;
         }
 
-        if (empty($data->supportingAgencies)) {
-            return;
+        static::updatePublicationAttribute($publication, 'supportingAgencies', $supportingAgencies);
+    }
+
+    /**
+     * Read a vocabulary column (keywords, subjects, supporting agencies) on top of the base publication's entries.
+     * The row replaces only the entries of its own locale, and only when its column is filled.
+     *
+     * @return array<string,array> Entries by locale
+     */
+    public static function mergeVocabulary(string $vocabulary, object $data, ?Publication $basePublication): array
+    {
+        $isFilled = fn ($entry) => !is_null($entry) && $entry !== '';
+
+        $entriesByLocale = array_map(
+            fn (array $entries) => array_values(array_filter($entries, $isFilled)),
+            $basePublication?->getData($vocabulary) ?? []
+        );
+
+        $rowEntries = array_values(array_filter(array_map('trim', explode(';', $data->{$vocabulary} ?? '')), $isFilled));
+        if ($rowEntries) {
+            $entriesByLocale[$data->locale] = $rowEntries;
         }
 
-        $agenciesList = [$data->locale => array_map('trim', explode(';', $data->supportingAgencies))];
-        if (empty($agenciesList[$data->locale])) {
-            return;
-        }
-
-        static::updatePublicationAttribute($publication, 'supportingAgencies', $agenciesList);
+        return array_filter($entriesByLocale);
     }
 
     public static function processSupportingAgenciesMultiLocale(object $data, Publication $publication): void
