@@ -31,35 +31,13 @@ class SubjectsProcessor
 	 */
 	public static function process($data, $publicationId, $basePublication)
     {
-		if (empty($data->subjects) && !is_null($basePublication)) {
-            $baseSubjects = $basePublication->getData('subjects');
-
-            if (empty($baseSubjects)) {
-                return;
-            }
-
-			$publicationDao = CachedDaos::getPublicationDao();
-            $publication = $publicationDao->getById($publicationId);
-
-            if ($publication) {
-				$submissionSubjectDao = CachedDaos::getSubmissionSubjectDao();
-				$submissionSubjectDao->insertSubjects($baseSubjects, $publicationId);
-            }
-
+        $subjects = PublicationProcessor::mergeVocabulary('subjects', $data, $basePublication);
+        if (!$subjects) {
             return;
         }
 
-		if (empty($data->subjects)) {
-			return;
-		}
-
-		$subjectsList = [$data->locale => array_map('trim', explode(';', $data->subjects))];
-
-		if (count($subjectsList[$data->locale]) > 0) {
-			$submissionSubjectDao = CachedDaos::getSubmissionSubjectDao();
-			$submissionSubjectDao->insertSubjects($subjectsList, $publicationId);
-		}
-	}
+        CachedDaos::getSubmissionSubjectDao()->insertSubjects($subjects, $publicationId);
+    }
 
 	/**
      * Process subjects for multi-locale import (adds subjects in new locale)

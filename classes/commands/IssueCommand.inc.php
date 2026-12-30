@@ -463,7 +463,8 @@ class IssueCommand
                         $lastVersion = end($versions);
                         $lastVersionData = reset($lastVersion);
                         $existingSubmission = $lastVersionData['submission'];
-                        $basePublication = $lastVersionData['publication'];
+                        // Reload it: saving the tracked object removed its vocabularies.
+                        $basePublication = CachedDaos::getPublicationDao()->getById($lastVersionData['publication']->getId());
                     }
 
                     if ($isMultiLocaleImport) {
@@ -696,6 +697,8 @@ class IssueCommand
                         AuthorsProcessor::processMultiLocale($data, $journal->getContactEmail(), $submission->getId(), $publication, $userGroupId);
                         KeywordsProcessor::processMultiLocale($data, $publication->getId());
                         SubjectsProcessor::processMultiLocale($data, $publication->getId());
+                        // Saving a publication rewrites the vocabularies it holds, so take the ones just saved.
+                        $publication = CachedDaos::getPublicationDao()->getById($publication->getId());
 
 						import('plugins.importexport.csv.classes.processors.FundersProcessor');
 						FundersProcessor::processMultiLocale($data, $submission, $journal->getId());
@@ -717,12 +720,8 @@ class IssueCommand
                         PublicationProcessor::processSupportingAgencies($data, $publication, $basePublication);
                     }
 
-                    if ($data->coverage || ($basePublication && !$data->coverage)) {
-                        if (!empty($data->coverage)) {
-                            PublicationProcessor::updateCoverage($publication, $data->coverage, $data->locale);
-                        } elseif ($basePublication && $basePublication->getLocalizedData('coverage', $data->locale)) {
-                            PublicationProcessor::updateCoverage($publication, $basePublication->getLocalizedData('coverage', $data->locale), $data->locale);
-                        }
+                    if ($data->coverage) {
+                        PublicationProcessor::updateCoverage($publication, $data->coverage, $data->locale);
                     }
 
                     import('plugins.importexport.csv.classes.processors.SectionsProcessor');
